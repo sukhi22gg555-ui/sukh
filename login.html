@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>PUP NAAC Portal | Login</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1a3b5d 0%, #0f2b42 100%);
+            display: flex; justify-content: center; align-items: center; height: 100vh;
+        }
+        .login-card {
+            background: white; padding: 40px; border-radius: 15px; width: 100%; max-width: 400px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.4);
+        }
+        h2 { text-align: center; color: #1a3b5d; margin-bottom: 25px; }
+        input { width: 100%; padding: 14px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; }
+        .role-box { display: flex; justify-content: space-around; margin: 15px 0; background: #f8f9fa; padding: 12px; border-radius: 8px; }
+        button { width: 100%; padding: 14px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.3s; }
+        .btn-login { background: #1a3b5d; color: #e8c468; margin-top: 10px; }
+        .btn-reg { background: #f8f9fa; color: #666; border: 1px solid #ddd; margin-top: 15px; }
+        #status { text-align: center; margin-top: 15px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="login-card">
+    <h2>PUP NAAC Portal</h2>
+    <input type="email" id="email" placeholder="Official Email (@pup.edu)">
+    <input type="password" id="password" placeholder="Password">
+    
+    <div class="role-box">
+        <label><input type="radio" name="role" value="faculty" checked> Faculty</label>
+        <label><input type="radio" name="role" value="admin"> Admin</label>
+    </div>
+
+    <button class="btn-login" onclick="login()">Login to Dashboard</button>
+    <button class="btn-reg" onclick="register()">Register Faculty</button>
+    <p id="status"></p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyA_Rnn-OD3bDGREBdDU64Sr4ALavH_o1ww",
+        authDomain: "naac-ce39d.firebaseapp.com",
+        projectId: "naac-ce39d",
+        storageBucket: "naac-ce39d.firebasestorage.app",
+        messagingSenderId: "1017075129912",
+        appId: "1:1017075129912:web:be6892198b3622f39350cd"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+
+    function login() {
+        const email = document.getElementById('email').value;
+        const pass = document.getElementById('password').value;
+        const role = document.querySelector('input[name="role"]:checked').value;
+
+        // Admin Security Check
+        if(role === "admin" && (email !== "admin@pup.edu" || pass !== "Dcs@2426")) {
+            alert("Incorrect Admin Credentials"); return;
+        }
+
+        auth.signInWithEmailAndPassword(email, pass).then(() => {
+            // CRITICAL: This filename must exist exactly as written
+            if(role === "admin") window.location.href = "admin_dashboard.html";
+            else window.location.href = "faculty_dashboard.html";
+        }).catch(err => alert(err.message));
+    }
+
+    function register() {
+        const email = document.getElementById('email').value;
+        const pass = document.getElementById('password').value;
+        if(!email.endsWith("@pup.edu")) { alert("Use @pup.edu email only"); return; }
+        auth.createUserWithEmailAndPassword(email, pass).then(() => alert("Faculty Registered!")).catch(err => alert(err.message));
+    }
+</script>
+</body>
+</html>

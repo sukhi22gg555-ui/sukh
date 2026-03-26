@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel | NAAC Link Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary-blue: #1a3b5d;
+            --dark-blue: #0f2b42;
+            --accent-gold: #e8c468;
+            --admin-red: #b21f1f;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f4f7f6;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 280px;
+            background: var(--dark-blue);
+            color: white;
+            padding: 30px 20px;
+            position: fixed;
+            height: 100vh;
+            border-right: 4px solid var(--accent-gold);
+        }
+
+        .sidebar h2 { color: var(--accent-gold); margin-bottom: 30px; font-size: 22px; }
+
+        .nav-item {
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.3s;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .nav-item:hover { background: rgba(255,255,255,0.1); }
+
+        .btn-logout {
+            background: var(--admin-red);
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 50px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        /* Main Area */
+        .main-content {
+            margin-left: 280px;
+            padding: 40px;
+            width: 100%;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #ddd;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+        }
+
+        .link-editor {
+            margin-bottom: 25px;
+            padding: 20px;
+            background: #fcfcfc;
+            border: 1px solid #eee;
+            border-radius: 10px;
+        }
+
+        .link-editor label {
+            display: block;
+            font-weight: 600;
+            color: var(--primary-blue);
+            margin-bottom: 10px;
+        }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .btn-update {
+            background: var(--primary-blue);
+            color: var(--accent-gold);
+            border: 1px solid var(--accent-gold);
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .btn-update:hover { background: var(--dark-blue); }
+
+        #status-toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            background: #28a745;
+            color: white;
+            border-radius: 8px;
+            display: none;
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <h2>PUP Admin</h2>
+        <div class="nav-item">Link Management</div>
+        <div class="nav-item">User Logs</div>
+        <button class="btn-logout" onclick="logout()">Logout</button>
+    </div>
+
+    <div class="main-content">
+        <div class="header">
+            <h1>NAAC Resource Manager</h1>
+            <span id="adminEmail" style="color: #666;"></span>
+        </div>
+
+        <div class="card">
+            <h3 style="margin-bottom: 20px;">Manage Faculty Links</h3>
+            <p style="color: #888; margin-bottom: 30px;">Paste the <b>Google Docs/Sheets Share Link</b> below and click Update.</p>
+
+            <div id="editor-container">
+                <p>Connecting to Firebase...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="status-toast">Link Updated Successfully!</div>
+
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyA_Rnn-OD3bDGREBdDU64Sr4ALavH_o1ww",
+            authDomain: "naac-ce39d.firebaseapp.com",
+            projectId: "naac-ce39d",
+            storageBucket: "naac-ce39d.firebasestorage.app",
+            messagingSenderId: "1017075129912",
+            appId: "1:1017075129912:web:be6892198b3622f39350cd"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // Admin Auth Check
+        auth.onAuthStateChanged(user => {
+            if (user && user.email === "admin@pup.edu") {
+                document.getElementById('adminEmail').innerText = user.email;
+                loadEditor();
+            } else {
+                window.location.href = "login.html";
+            }
+        });
+
+        // List of all keys used in Faculty Dashboard
+        const linkList = [
+            { id: "aqar", label: "AQAR Excel Sheet" },
+            { id: "extended", label: "Extended Profile" },
+            { id: "report_en", label: "Annual Report (English)" },
+            { id: "report_pa", label: "Annual Report (Punjabi)" },
+            { id: "aar_1", label: "AAR Part-1" },
+            { id: "aar_2", label: "AAR Part-2" },
+            { id: "annex_1", label: "Annexure Part-1" },
+            { id: "annex_2", label: "Annexure Part-2" }
+        ];
+
+        async function loadEditor() {
+            const container = document.getElementById('editor-container');
+            container.innerHTML = "";
+
+            for(let item of linkList) {
+                const doc = await db.collection("portal_links").doc(item.id).get();
+                const url = doc.exists ? doc.data().url : "";
+
+                container.innerHTML += `
+                    <div class="link-editor">
+                        <label>${item.label}</label>
+                        <div class="input-group">
+                            <input type="text" id="input_${item.id}" value="${url}" placeholder="https://docs.google.com/...">
+                            <button class="btn-update" onclick="saveLink('${item.id}')">Update</button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function saveLink(docId) {
+            const newUrl = document.getElementById(`input_${docId}`).value;
+            
+            db.collection("portal_links").doc(docId).set({
+                url: newUrl,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            })
+            .then(() => {
+                const toast = document.getElementById('status-toast');
+                toast.style.display = "block";
+                setTimeout(() => toast.style.display = "none", 3000);
+            })
+            .catch(err => alert("Error: " + err.message));
+        }
+
+        function logout() {
+            auth.signOut().then(() => window.location.href = "login.html");
+        }
+    </script>
+</body>
+</html>
